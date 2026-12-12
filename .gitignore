@@ -1,0 +1,29 @@
+# Unreal Engine generated folders
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+
+# IDE, VS Migration & OS artifacts
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.vcxproj*
+UpgradeLog*.htm
+Backup/
+.DS_Store
+Thumbs.db
+
+# Local MCP / secret overrides (DefaultGame.ini, Skills/, CURRENT_TASK.md tracked rahenge)
+.mcp.json
+.env
+
+*.slnx
+.vsconfig
