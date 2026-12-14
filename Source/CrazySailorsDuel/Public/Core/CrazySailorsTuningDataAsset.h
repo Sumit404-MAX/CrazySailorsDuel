@@ -1,0 +1,47 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "CrazySailorsTuningDataAsset.generated.h"
+
+/**
+ * Central tuning DataAsset (DA_DuelTuning) holding authoritative match balance dials.
+ */
+UCLASS(BlueprintType)
+class CRAZYSAILORSDUEL_API UCrazySailorsTuningDataAsset : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Hull")
+	float OuterPlanksMax = 100.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Hull")
+	float CoreHullMax = 100.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Hull")
+	float CoreChipDamage = 4.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Hull")
+	float CoreHeavyDamage = 18.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Hull")
+	float LeakDrainPerSec = 2.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Hull")
+	float CloseCallFloor = 1.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	float ReflectRallyBonus = 0.20f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	int32 MaxKegsPerTeam = 3;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	float RepairPunishMultiplier = 1.5f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	float AutoLadderReturnSeconds = 7.f;
+};
