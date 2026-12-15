@@ -6,7 +6,9 @@
 #include "Core/CrazySailorsPlayerState.h"
 #include "Core/CrazySailorsTuningDataAsset.h"
 #include "Core/ECrazySailorsTypes.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
 
 ACrazySailorsGameMode::ACrazySailorsGameMode()
 {
@@ -29,9 +31,50 @@ void ACrazySailorsGameMode::InitGameState()
 
 void ACrazySailorsGameMode::PostLogin(APlayerController* NewPlayer)
 {
-	Super::PostLogin(NewPlayer);
+	// Assign Team and Role before Super::PostLogin so ChoosePlayerStart sees the player's Team.
+	if (ACrazySailorsPlayerState* NewPS = NewPlayer ? NewPlayer->GetPlayerState<ACrazySailorsPlayerState>() : nullptr)
+	{
+		AssignTeamAndRole(NewPS);
+	}
 
-	ACrazySailorsPlayerState* NewPS = NewPlayer ? NewPlayer->GetPlayerState<ACrazySailorsPlayerState>() : nullptr;
+	// Clear cached StartSpot from InitNewPlayer so RestartPlayer re-runs ChoosePlayerStart with the assigned Team.
+	if (NewPlayer)
+	{
+		NewPlayer->StartSpot = nullptr;
+	}
+
+	Super::PostLogin(NewPlayer);
+}
+
+AActor* ACrazySailorsGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+	const ACrazySailorsPlayerState* PS = Player
+		? Player->GetPlayerState<ACrazySailorsPlayerState>()
+		: nullptr;
+
+	const FName DesiredTag = (PS && PS->Team == ESailorTeam::TeamB)
+		? FName(TEXT("TeamB"))
+		: FName(TEXT("TeamA"));
+
+	TArray<AActor*> MatchingStarts;
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		if (It->PlayerStartTag == DesiredTag)
+		{
+			MatchingStarts.Add(*It);
+		}
+	}
+
+	if (MatchingStarts.Num() > 0)
+	{
+		return MatchingStarts[FMath::RandRange(0, MatchingStarts.Num() - 1)];
+	}
+
+	return Super::ChoosePlayerStart_Implementation(Player);
+}
+
+void ACrazySailorsGameMode::AssignTeamAndRole(ACrazySailorsPlayerState* NewPS)
+{
 	if (!NewPS)
 	{
 		return;

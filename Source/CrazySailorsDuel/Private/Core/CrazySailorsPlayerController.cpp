@@ -32,6 +32,11 @@ void ACrazySailorsPlayerController::SetupInputComponent()
 #if !UE_BUILD_SHIPPING
 void ACrazySailorsPlayerController::HandleDebugSwapRole()
 {
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Yellow, TEXT("[Key 1] Requested Role Swap..."));
+	}
+
 	if (ACrazySailorsPlayerState* SailorPS = GetPlayerState<ACrazySailorsPlayerState>())
 	{
 		SailorPS->Server_RequestSwapRole();
@@ -40,6 +45,11 @@ void ACrazySailorsPlayerController::HandleDebugSwapRole()
 
 void ACrazySailorsPlayerController::HandleDebugSwapTeam()
 {
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Yellow, TEXT("[Key 2] Requested Team Swap..."));
+	}
+
 	if (ACrazySailorsPlayerState* SailorPS = GetPlayerState<ACrazySailorsPlayerState>())
 	{
 		SailorPS->Server_RequestSwapTeam();
@@ -92,7 +102,7 @@ void ACrazySailorsPlayerController::HandleDebugPrintStatus()
 		: TEXT("Not Loaded");
 
 	const FString DebugMsg = FString::Printf(
-		TEXT("[%s] Player=%s | Team=%s | Role=%s | Phase=%s | DA_DuelTuning=%s"),
+		TEXT("[Key 3][%s] Player=%s | Team=%s | Role=%s | Phase=%s | DA_DuelTuning=%s"),
 		*NetModeStr,
 		*PlayerName,
 		*TeamStr,

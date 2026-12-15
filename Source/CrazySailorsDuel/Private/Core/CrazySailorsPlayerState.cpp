@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Core/CrazySailorsPlayerState.h"
+#include "Engine/Engine.h"
 #include "Net/UnrealNetwork.h"
 
 ACrazySailorsPlayerState::ACrazySailorsPlayerState()
@@ -41,19 +42,44 @@ void ACrazySailorsPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 
 void ACrazySailorsPlayerState::OnRep_Team()
 {
-	// TODO(SUMIT-60/40): Broadcast OnSailorIdentityChanged.Broadcast(Team, SailorRole).
 	OnSailorIdentityChanged.Broadcast(Team, SailorRole);
-	UE_LOG(LogTemp, Log, TEXT("[PlayerState] %s OnRep_Team -> Team=%d Role=%d"), 
-		*GetPlayerName(), static_cast<int32>(Team), static_cast<int32>(SailorRole));
 
+	const FString TeamStr = StaticEnum<ESailorTeam>()->GetDisplayNameTextByValue(static_cast<int64>(Team)).ToString();
+	const FString RoleStr = StaticEnum<ESailorRole>()->GetDisplayNameTextByValue(static_cast<int64>(SailorRole)).ToString();
+
+	UE_LOG(LogTemp, Log, TEXT("[PlayerState] %s OnRep_Team -> Team=%s Role=%s"),
+		*GetPlayerName(), *TeamStr, *RoleStr);
+
+#if !UE_BUILD_SHIPPING
+	if (GEngine)
+	{
+		const FString NetPrefix = HasAuthority() ? TEXT("Server") : TEXT("Client");
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Green,
+			FString::Printf(TEXT("[%s][Team Updated] %s -> Team=%s | Role=%s"),
+				*NetPrefix, *GetPlayerName(), *TeamStr, *RoleStr));
+	}
+#endif
 }
 
 void ACrazySailorsPlayerState::OnRep_Role()
 {
-	// TODO(SUMIT-60/40): Broadcast OnSailorIdentityChanged.Broadcast(Team, SailorRole).
 	OnSailorIdentityChanged.Broadcast(Team, SailorRole);
-	UE_LOG(LogTemp, Log, TEXT("[PlayerState] %s OnRep_Role -> Team=%d Role=%d"),
-		*GetPlayerName(), static_cast<int32>(Team), static_cast<int32>(SailorRole));
+
+	const FString TeamStr = StaticEnum<ESailorTeam>()->GetDisplayNameTextByValue(static_cast<int64>(Team)).ToString();
+	const FString RoleStr = StaticEnum<ESailorRole>()->GetDisplayNameTextByValue(static_cast<int64>(SailorRole)).ToString();
+
+	UE_LOG(LogTemp, Log, TEXT("[PlayerState] %s OnRep_Role -> Team=%s Role=%s"),
+		*GetPlayerName(), *TeamStr, *RoleStr);
+
+#if !UE_BUILD_SHIPPING
+	if (GEngine)
+	{
+		const FString NetPrefix = HasAuthority() ? TEXT("Server") : TEXT("Client");
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Orange,
+			FString::Printf(TEXT("[%s][Role Updated] %s -> Team=%s | Role=%s"),
+				*NetPrefix, *GetPlayerName(), *TeamStr, *RoleStr));
+	}
+#endif
 }
 
 void ACrazySailorsPlayerState::Server_RequestSwapRole_Implementation()

@@ -6,6 +6,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "CrazySailorsGameMode.generated.h"
 
+class ACrazySailorsPlayerState;
 class UCrazySailorsTuningDataAsset;
 
 /**
@@ -24,4 +25,8 @@ public:
 
 	virtual void InitGameState() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+
+protected:
+	void AssignTeamAndRole(ACrazySailorsPlayerState* NewPS);
 };
