@@ -6,18 +6,23 @@
 #include "Core/CrazySailorsGameState.h"
 #include "Core/CrazySailorsPlayerState.h"
 #include "Core/CrazySailorsTuningDataAsset.h"
+#include "CrazySailorsDuel.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "Interaction/ShipInteractable.h"
+#include "Net/UnrealNetwork.h"
 #include "Ship/ShipActor.h"
+#include "Ship/ShipHullComponent.h"
 #include "Ship/ShipPlank.h"
 #include "TimerManager.h"
 
@@ -40,8 +45,27 @@ void ASailorCharacterBase::BeginPlay()
 
 void ASailorCharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	ApplyStunInputState(false);
 	StopHoverTraceTimer();
+
+	if (HasAuthority())
+	{
+		CancelRepair();
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().ClearTimer(StunTimerHandle);
+		}
+	}
+
 	Super::EndPlay(EndPlayReason);
+}
+
+void ASailorCharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ASailorCharacterBase, bIsRepairing);
+	DOREPLIFETIME(ASailorCharacterBase, bIsStunned);
 }
 
 void ASailorCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -73,6 +97,9 @@ void ASailorCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 void ASailorCharacterBase::NotifyControllerChanged()
 {
 	Super::NotifyControllerChanged();
+
+	bStunMoveInputIgnored = false;
+	ApplyStunInputState(bIsStunned);
 
 	if (!IsLocallyControlled())
 	{
@@ -133,7 +160,327 @@ void ASailorCharacterBase::BindToSailorPlayerState()
 
 void ASailorCharacterBase::HandleSailorIdentityChanged(ESailorTeam NewTeam, ESailorRole NewRole)
 {
+	if (HasAuthority() && bIsRepairing && NewRole != ESailorRole::Shipwright)
+	{
+		CancelRepair();
+	}
+
 	BP_OnSailorIdentityUpdated(NewTeam, NewRole);
+}
+
+void ASailorCharacterBase::DoMove(float Right, float Forward)
+{
+	if (bIsStunned)
+	{
+		return;
+	}
+
+	Super::DoMove(Right, Forward);
+}
+
+void ASailorCharacterBase::DoJumpStart()
+{
+	if (bIsStunned)
+	{
+		return;
+	}
+
+	Super::DoJumpStart();
+}
+
+AShipPlank* ASailorCharacterBase::GetActiveRepairPlank() const
+{
+	return ActiveRepairPlank.Get();
+}
+
+void ASailorCharacterBase::StartHammerRepair(AShipPlank* TargetPlank)
+{
+	if (!HasAuthority() || !TargetPlank || bIsStunned)
+	{
+		return;
+	}
+
+	if (GetSailorRole() != ESailorRole::Shipwright || !TargetPlank->IsDamaged())
+	{
+		return;
+	}
+
+	const AShipActor* Ship = TargetPlank->GetOwningShip();
+	if (!Ship || Ship->GetShipTeam() == ESailorTeam::None || Ship->GetShipTeam() != GetSailorTeam())
+	{
+		return;
+	}
+
+	if (const UShipHullComponent* Hull = Ship->GetHullComponent())
+	{
+		if (Hull->IsSunk())
+		{
+			return;
+		}
+	}
+
+	if (const ASailorCharacterBase* CurrentPlankRepairer = TargetPlank->GetActiveRepairer())
+	{
+		if (CurrentPlankRepairer != this && CurrentPlankRepairer->IsRepairing())
+		{
+			return;
+		}
+	}
+
+	const float MaxDistance = GetMaxRepairDistance();
+	if (GetDistanceSquaredToPlank(TargetPlank) > FMath::Square(MaxDistance))
+	{
+		return;
+	}
+
+	if (bIsRepairing)
+	{
+		if (ActiveRepairPlank.Get() == TargetPlank)
+		{
+			return;
+		}
+		CancelRepair();
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	ActiveRepairPlank = TargetPlank;
+	TargetPlank->SetActiveRepairer(this);
+	bIsRepairing = true;
+	OnRep_IsRepairing();
+
+	FTimerManager& TimerManager = World->GetTimerManager();
+	TimerManager.SetTimer(
+		RepairTimerHandle,
+		this,
+		&ASailorCharacterBase::OnRepairTimerCompleted,
+		GetHammerRepairDuration(),
+		false);
+
+	TimerManager.SetTimer(
+		RepairDistanceCheckHandle,
+		this,
+		&ASailorCharacterBase::CheckRepairDistance,
+		0.1f,
+		true);
+}
+
+void ASailorCharacterBase::CancelRepair()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		FTimerManager& TimerManager = World->GetTimerManager();
+		TimerManager.ClearTimer(RepairTimerHandle);
+		TimerManager.ClearTimer(RepairDistanceCheckHandle);
+	}
+
+	if (AShipPlank* Plank = ActiveRepairPlank.Get())
+	{
+		Plank->ClearActiveRepairer(this);
+	}
+	ActiveRepairPlank.Reset();
+
+	if (bIsRepairing)
+	{
+		bIsRepairing = false;
+		OnRep_IsRepairing();
+	}
+}
+
+void ASailorCharacterBase::InterruptRepair(float StunDuration)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	CancelRepair();
+
+	if (StunDuration > 0.f)
+	{
+		const bool bWasStunned = bIsStunned;
+		bIsStunned = true;
+
+		if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+		{
+			MoveComp->StopMovementImmediately();
+		}
+
+		if (!bWasStunned)
+		{
+			OnRep_IsStunned();
+		}
+
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().SetTimer(
+				StunTimerHandle,
+				this,
+				&ASailorCharacterBase::OnStunEnded,
+				StunDuration,
+				false);
+		}
+	}
+}
+
+void ASailorCharacterBase::CheckRepairDistance()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	AShipPlank* Plank = ActiveRepairPlank.Get();
+	if (!bIsRepairing || bIsStunned || !Plank || !Plank->IsDamaged() || GetSailorRole() != ESailorRole::Shipwright)
+	{
+		CancelRepair();
+		return;
+	}
+
+	const AShipActor* Ship = Plank->GetOwningShip();
+	if (!Ship || Ship->GetShipTeam() != GetSailorTeam())
+	{
+		CancelRepair();
+		return;
+	}
+
+	if (const UShipHullComponent* Hull = Ship->GetHullComponent())
+	{
+		if (Hull->IsSunk())
+		{
+			CancelRepair();
+			return;
+		}
+	}
+
+	const float MaxDistance = GetMaxRepairDistance();
+	if (GetDistanceSquaredToPlank(Plank) > FMath::Square(MaxDistance))
+	{
+		CancelRepair();
+	}
+}
+
+void ASailorCharacterBase::OnRepairTimerCompleted()
+{
+	// TODO(SUMIT_PILOT_GATE): Implement server-authoritative hammer repair completion:
+	//   - Available helpers / members:
+	//       HasAuthority(), ActiveRepairPlank (TWeakObjectPtr<AShipPlank>)
+	//       GetHammerRepairPlankRestore() (float from DA_DuelTuning, default 35.0f)
+	//       RepairDistanceCheckHandle (FTimerHandle), bIsRepairing (bool), OnRep_IsRepairing(), CancelRepair()
+	//   - Steps:
+	//       if (!HasAuthority() || !ActiveRepairPlank.IsValid()) { CancelRepair(); return; }
+	//       AShipPlank* Plank = ActiveRepairPlank.Get();
+	//       Plank->RepairPlank(GetHammerRepairPlankRestore());
+	//       Plank->ClearActiveRepairer(this);
+	//       ActiveRepairPlank.Reset();
+	//       bIsRepairing = false;
+	//       if (UWorld* World = GetWorld()) { World->GetTimerManager().ClearTimer(RepairDistanceCheckHandle); }
+	//       OnRep_IsRepairing();
+
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(RepairTimerHandle);
+		World->GetTimerManager().ClearTimer(RepairDistanceCheckHandle);
+	}
+
+	if (AShipPlank* TargetPlank = ActiveRepairPlank.Get())
+	{
+		const float RestoreAmount = GetHammerRepairPlankRestore(); // match exact helper from TODO comment
+		TargetPlank->ClearActiveRepairer(this);
+		TargetPlank->RepairPlank(RestoreAmount);
+	}
+
+	ActiveRepairPlank.Reset();
+	bIsRepairing = false;
+	OnRep_IsRepairing();
+}
+
+void ASailorCharacterBase::OnStunEnded()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(StunTimerHandle);
+	}
+
+	if (bIsStunned)
+	{
+		bIsStunned = false;
+		OnRep_IsStunned();
+	}
+}
+
+void ASailorCharacterBase::OnRep_IsRepairing()
+{
+	UE_LOG(LogCrazySailorsDuel, Log, TEXT("[%s][Sailor] %s bIsRepairing -> %s"),
+		HasAuthority() ? TEXT("Server") : TEXT("Client"),
+		*GetName(),
+		bIsRepairing ? TEXT("true") : TEXT("false"));
+
+#if !UE_BUILD_SHIPPING
+	if (GEngine && IsLocallyControlled())
+	{
+		GEngine->AddOnScreenDebugMessage(102, 1.5f, bIsRepairing ? FColor::Yellow : FColor::Green,
+			bIsRepairing ? TEXT("Hammer Repairing...") : TEXT("Repair Ended"));
+	}
+#endif
+
+	BP_OnRepairStateChanged(bIsRepairing);
+}
+
+void ASailorCharacterBase::OnRep_IsStunned()
+{
+	if (bIsStunned)
+	{
+		if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+		{
+			MoveComp->StopMovementImmediately();
+		}
+
+		ApplyStunInputState(true);
+
+		if (IsLocallyControlled())
+		{
+			CurrentHoveredInteractable.Reset();
+		}
+	}
+	else
+	{
+		ApplyStunInputState(false);
+	}
+
+	UE_LOG(LogCrazySailorsDuel, Log, TEXT("[%s][Sailor] %s bIsStunned -> %s"),
+		HasAuthority() ? TEXT("Server") : TEXT("Client"),
+		*GetName(),
+		bIsStunned ? TEXT("true") : TEXT("false"));
+
+#if !UE_BUILD_SHIPPING
+	if (GEngine && IsLocallyControlled())
+	{
+		GEngine->AddOnScreenDebugMessage(103, 1.5f, bIsStunned ? FColor::Red : FColor::Green,
+			bIsStunned ? TEXT("STUNNED! Movement & Interact Disabled") : TEXT("Stun Recovered"));
+	}
+#endif
+
+	BP_OnStunStateChanged(bIsStunned);
 }
 
 ESailorTeam ASailorCharacterBase::GetSailorTeam() const
@@ -187,6 +534,12 @@ void ASailorCharacterBase::PerformFPPInteractTrace()
 		return;
 	}
 
+	if (bIsStunned)
+	{
+		CurrentHoveredInteractable.Reset();
+		return;
+	}
+
 	UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -201,27 +554,45 @@ void ASailorCharacterBase::PerformFPPInteractTrace()
 	const bool bHit = World->LineTraceSingleByChannel(HitResult, TraceStart, TraceEnd, ECC_Visibility, QueryParams);
 
 	AActor* ValidInteractable = nullptr;
+	FText HoveredBlockedPrompt;
 	if (bHit)
 	{
 		AActor* HitActor = HitResult.GetActor();
-		if (HitActor && HitActor->Implements<UShipInteractable>() && IShipInteractable::Execute_CanInteract(HitActor, this))
+		if (HitActor && HitActor->Implements<UShipInteractable>())
 		{
-			ValidInteractable = HitActor;
+			if (IShipInteractable::Execute_CanInteract(HitActor, this))
+			{
+				ValidInteractable = HitActor;
+			}
+			else if (HitActor->IsA<AShipPlank>())
+			{
+				HoveredBlockedPrompt = IShipInteractable::Execute_GetInteractPrompt(HitActor, this);
+			}
 		}
 	}
 
 	CurrentHoveredInteractable = ValidInteractable;
 
-	if (ValidInteractable && GEngine)
+	if (GEngine)
 	{
-		const FText PromptText = IShipInteractable::Execute_GetInteractPrompt(ValidInteractable, this);
-		GEngine->AddOnScreenDebugMessage(101, 0.15f, FColor::Cyan, PromptText.ToString());
+		if (ValidInteractable)
+		{
+			const FText PromptText = IShipInteractable::Execute_GetInteractPrompt(ValidInteractable, this);
+			if (!PromptText.IsEmpty())
+			{
+				GEngine->AddOnScreenDebugMessage(101, 0.15f, FColor::Cyan, PromptText.ToString());
+			}
+		}
+		else if (!HoveredBlockedPrompt.IsEmpty())
+		{
+			GEngine->AddOnScreenDebugMessage(101, 0.15f, FColor::Orange, HoveredBlockedPrompt.ToString());
+		}
 	}
 }
 
 void ASailorCharacterBase::TryInteract()
 {
-	if (!IsLocallyControlled())
+	if (!IsLocallyControlled() || bIsStunned)
 	{
 		return;
 	}
@@ -240,7 +611,7 @@ void ASailorCharacterBase::TryInteract()
 
 void ASailorCharacterBase::Server_Interact_Implementation(AActor* TargetActor)
 {
-	if (!TargetActor || !TargetActor->Implements<UShipInteractable>())
+	if (bIsStunned || !TargetActor || !TargetActor->Implements<UShipInteractable>())
 	{
 		return;
 	}
@@ -376,13 +747,18 @@ FVector ASailorCharacterBase::GetInteractTraceDirection() const
 	return GetBaseAimRotation().Vector();
 }
 
-float ASailorCharacterBase::GetInteractTraceRange() const
+const UCrazySailorsTuningDataAsset* ASailorCharacterBase::GetDuelTuning() const
 {
 	const UWorld* World = GetWorld();
 	const ACrazySailorsGameState* CSGameState = World ? World->GetGameState<ACrazySailorsGameState>() : nullptr;
-	if (CSGameState && CSGameState->DuelTuning)
+	return CSGameState ? CSGameState->DuelTuning.Get() : nullptr;
+}
+
+float ASailorCharacterBase::GetInteractTraceRange() const
+{
+	if (const UCrazySailorsTuningDataAsset* Tuning = GetDuelTuning())
 	{
-		return FMath::Max(50.f, CSGameState->DuelTuning->InteractTraceRange);
+		return FMath::Max(50.f, Tuning->InteractTraceRange);
 	}
 
 	return 300.f;
@@ -390,12 +766,74 @@ float ASailorCharacterBase::GetInteractTraceRange() const
 
 float ASailorCharacterBase::GetInteractTraceInterval() const
 {
-	const UWorld* World = GetWorld();
-	const ACrazySailorsGameState* CSGameState = World ? World->GetGameState<ACrazySailorsGameState>() : nullptr;
-	if (CSGameState && CSGameState->DuelTuning)
+	if (const UCrazySailorsTuningDataAsset* Tuning = GetDuelTuning())
 	{
-		return FMath::Max(0.02f, CSGameState->DuelTuning->InteractTraceInterval);
+		return FMath::Max(0.02f, Tuning->InteractTraceInterval);
 	}
 
 	return 0.1f;
+}
+
+float ASailorCharacterBase::GetHammerRepairDuration() const
+{
+	if (const UCrazySailorsTuningDataAsset* Tuning = GetDuelTuning())
+	{
+		return FMath::Max(0.1f, Tuning->HammerRepairDuration);
+	}
+
+	return 2.0f;
+}
+
+float ASailorCharacterBase::GetHammerRepairPlankRestore() const
+{
+	if (const UCrazySailorsTuningDataAsset* Tuning = GetDuelTuning())
+	{
+		return FMath::Max(0.f, Tuning->HammerRepairPlankRestore);
+	}
+
+	return 35.0f;
+}
+
+float ASailorCharacterBase::GetMaxRepairDistance() const
+{
+	if (const UCrazySailorsTuningDataAsset* Tuning = GetDuelTuning())
+	{
+		return FMath::Max(50.f, Tuning->MaxRepairDistance);
+	}
+
+	return 350.0f;
+}
+
+float ASailorCharacterBase::GetDistanceSquaredToPlank(const AShipPlank* TargetPlank) const
+{
+	if (!TargetPlank)
+	{
+		return TNumericLimits<float>::Max();
+	}
+
+	const FVector SailorLocation = GetActorLocation();
+	const FBox PlankBounds = TargetPlank->GetComponentsBoundingBox();
+	const FVector ClosestPoint = PlankBounds.IsValid ? PlankBounds.GetClosestPointTo(SailorLocation) : TargetPlank->GetActorLocation();
+	return FVector::DistSquared(SailorLocation, ClosestPoint);
+}
+
+void ASailorCharacterBase::ApplyStunInputState(bool bShouldIgnoreMove)
+{
+	AController* PC = GetController();
+	if (!PC)
+	{
+		bStunMoveInputIgnored = false;
+		return;
+	}
+
+	if (bShouldIgnoreMove && !bStunMoveInputIgnored)
+	{
+		PC->SetIgnoreMoveInput(true);
+		bStunMoveInputIgnored = true;
+	}
+	else if (!bShouldIgnoreMove && bStunMoveInputIgnored)
+	{
+		PC->SetIgnoreMoveInput(false);
+		bStunMoveInputIgnored = false;
+	}
 }

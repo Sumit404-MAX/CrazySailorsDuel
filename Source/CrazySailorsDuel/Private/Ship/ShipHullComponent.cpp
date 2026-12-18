@@ -111,18 +111,28 @@ void UShipHullComponent::ApplyHullDamage(float PlankDamage)
 
 void UShipHullComponent::RepairOuterPlanks(float RepairAmount)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority() || bIsSunk || RepairAmount <= 0.f)
+	ApplyPlankRepair(RepairAmount);
+}
+
+void UShipHullComponent::ApplyPlankRepair(float RestoreAmount)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority() || bIsSunk || RestoreAmount <= 0.f)
 	{
 		return;
 	}
 
 	const float PreviousOuterHP = OuterPlanksHP;
-	OuterPlanksHP = FMath::Min(CachedOuterPlanksMax, OuterPlanksHP + RepairAmount);
+	OuterPlanksHP = FMath::Clamp(OuterPlanksHP + RestoreAmount, 0.f, CachedOuterPlanksMax);
 
 	UpdateLeakDrainTimer();
 
 	if (!FMath::IsNearlyEqual(PreviousOuterHP, OuterPlanksHP))
 	{
+		UE_LOG(LogCrazySailorsDuel, Log, TEXT("[ShipHull] ApplyPlankRepair +%.1f -> OuterPlanksHP %.1f -> %.1f / %.1f"),
+			RestoreAmount,
+			PreviousOuterHP,
+			OuterPlanksHP,
+			CachedOuterPlanksMax);
 		OnRep_HullState();
 	}
 }

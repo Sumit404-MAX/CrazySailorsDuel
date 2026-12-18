@@ -51,6 +51,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Ship Hull")
 	void RepairOuterPlanks(float RepairAmount);
 
+	UFUNCTION(BlueprintCallable, Category = "Ship Hull")
+	void ApplyPlankRepair(float RestoreAmount);
+
 	UFUNCTION(BlueprintPure, Category = "Ship Hull")
 	float GetOuterPlanksHP() const { return OuterPlanksHP; }
 
