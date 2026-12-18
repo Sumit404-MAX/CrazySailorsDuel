@@ -33,6 +33,15 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Hull")
 	float CloseCallFloor = 1.f;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Hull")
+	float CloseCallGraceSeconds = 1.5f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Interaction")
+	float InteractTraceRange = 300.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Interaction")
+	float InteractTraceInterval = 0.1f;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
 	float ReflectRallyBonus = 0.20f;
 
@@ -44,4 +53,16 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
 	float AutoLadderReturnSeconds = 7.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cannon")
+	float CannonProjectileSpeed = 2600.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cannon")
+	float CannonGravityScale = 0.35f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cannon")
+	float CannonReloadDuration = 2.5f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cannon")
+	float CannonPlankDamage = 35.f;
 };

@@ -5,9 +5,13 @@
 #include "CoreMinimal.h"
 #include "CrazySailorsDuelCharacter.h"
 #include "Core/ECrazySailorsTypes.h"
+#include "Engine/TimerHandle.h"
 #include "SailorCharacterBase.generated.h"
 
+class AActor;
 class ACrazySailorsPlayerState;
+class UInputAction;
+class UInputComponent;
 class UInputMappingContext;
 
 /**
@@ -34,15 +38,45 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TArray<TObjectPtr<UInputMappingContext>> DefaultMappingContexts;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> InteractAction = nullptr;
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void NotifyControllerChanged() override;
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void OnRep_PlayerState() override;
 
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	void TryInteract();
+
+	UFUNCTION(Server, Reliable)
+	void Server_Interact(AActor* TargetActor);
+
+	UFUNCTION(Server, Reliable)
+	void Server_DebugDamageHoveredOrEnemyShip();
+
 private:
+	void StartHoverTraceTimer();
+	void StopHoverTraceTimer();
+	void PerformFPPInteractTrace();
+
+	FVector GetInteractTraceOrigin() const;
+	FVector GetInteractTraceDirection() const;
+	float GetInteractTraceRange() const;
+	float GetInteractTraceInterval() const;
+
+#if !UE_BUILD_SHIPPING
+	void HandleDebugDamageKey();
+#endif
+
 	void BindToSailorPlayerState();
 
 	UFUNCTION()
 	void HandleSailorIdentityChanged(ESailorTeam NewTeam, ESailorRole NewRole);
 
+	FTimerHandle HoverTraceTimerHandle;
+	TWeakObjectPtr<AActor> CurrentHoveredInteractable;
 	TWeakObjectPtr<ACrazySailorsPlayerState> BoundPlayerState;
 };
