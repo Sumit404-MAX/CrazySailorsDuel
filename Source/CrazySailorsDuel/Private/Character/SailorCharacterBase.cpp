@@ -430,6 +430,16 @@ void ASailorCharacterBase::OnStunEnded()
 
 void ASailorCharacterBase::OnRep_IsRepairing()
 {
+	if (bIsRepairing)
+	{
+		const UWorld* World = GetWorld();
+		LocalRepairStartTime = World ? static_cast<float>(World->GetTimeSeconds()) : -1.f;
+	}
+	else
+	{
+		LocalRepairStartTime = -1.f;
+	}
+
 	UE_LOG(LogCrazySailorsDuel, Log, TEXT("[%s][Sailor] %s bIsRepairing -> %s"),
 		HasAuthority() ? TEXT("Server") : TEXT("Client"),
 		*GetName(),
@@ -460,6 +470,8 @@ void ASailorCharacterBase::OnRep_IsStunned()
 		if (IsLocallyControlled())
 		{
 			CurrentHoveredInteractable.Reset();
+			CachedHoveredPromptText = FText::GetEmpty();
+			bCachedHoveredPromptBlocked = false;
 		}
 	}
 	else
@@ -495,6 +507,50 @@ ESailorRole ASailorCharacterBase::GetSailorRole() const
 	return PS ? PS->SailorRole : ESailorRole::None;
 }
 
+float ASailorCharacterBase::GetRepairProgressNormalized() const
+{
+	if (!bIsRepairing || LocalRepairStartTime < 0.f)
+	{
+		return 0.f;
+	}
+
+	const UWorld* World = GetWorld();
+	const float RepairDuration = GetHammerRepairDuration();
+	if (!World || RepairDuration <= 0.f)
+	{
+		return 0.f;
+	}
+
+	const float Elapsed = static_cast<float>(World->GetTimeSeconds()) - LocalRepairStartTime;
+	return FMath::Clamp(Elapsed / RepairDuration, 0.f, 1.f);
+}
+
+FText ASailorCharacterBase::GetSailorTeamDisplayText() const
+{
+	switch (GetSailorTeam())
+	{
+	case ESailorTeam::TeamA:
+		return NSLOCTEXT("SailorCharacterBase", "TeamADisplay", "Team A (Port)");
+	case ESailorTeam::TeamB:
+		return NSLOCTEXT("SailorCharacterBase", "TeamBDisplay", "Team B (Starboard)");
+	default:
+		return NSLOCTEXT("SailorCharacterBase", "TeamNoneDisplay", "None");
+	}
+}
+
+FText ASailorCharacterBase::GetSailorRoleDisplayText() const
+{
+	switch (GetSailorRole())
+	{
+	case ESailorRole::Captain:
+		return NSLOCTEXT("SailorCharacterBase", "RoleCaptainDisplay", "Captain");
+	case ESailorRole::Shipwright:
+		return NSLOCTEXT("SailorCharacterBase", "RoleShipwrightDisplay", "Shipwright");
+	default:
+		return NSLOCTEXT("SailorCharacterBase", "RoleNoneDisplay", "None");
+	}
+}
+
 void ASailorCharacterBase::StartHoverTraceTimer()
 {
 	if (!IsLocallyControlled())
@@ -520,6 +576,8 @@ void ASailorCharacterBase::StartHoverTraceTimer()
 void ASailorCharacterBase::StopHoverTraceTimer()
 {
 	CurrentHoveredInteractable.Reset();
+	CachedHoveredPromptText = FText::GetEmpty();
+	bCachedHoveredPromptBlocked = false;
 
 	if (UWorld* World = GetWorld())
 	{
@@ -537,12 +595,17 @@ void ASailorCharacterBase::PerformFPPInteractTrace()
 	if (bIsStunned)
 	{
 		CurrentHoveredInteractable.Reset();
+		CachedHoveredPromptText = FText::GetEmpty();
+		bCachedHoveredPromptBlocked = false;
 		return;
 	}
 
 	UWorld* World = GetWorld();
 	if (!World)
 	{
+		CurrentHoveredInteractable.Reset();
+		CachedHoveredPromptText = FText::GetEmpty();
+		bCachedHoveredPromptBlocked = false;
 		return;
 	}
 
@@ -573,20 +636,31 @@ void ASailorCharacterBase::PerformFPPInteractTrace()
 
 	CurrentHoveredInteractable = ValidInteractable;
 
-	if (GEngine)
+	if (ValidInteractable)
 	{
-		if (ValidInteractable)
+		const FText PromptText = IShipInteractable::Execute_GetInteractPrompt(ValidInteractable, this);
+		CachedHoveredPromptText = PromptText;
+		bCachedHoveredPromptBlocked = false;
+
+		if (GEngine && !PromptText.IsEmpty())
 		{
-			const FText PromptText = IShipInteractable::Execute_GetInteractPrompt(ValidInteractable, this);
-			if (!PromptText.IsEmpty())
-			{
-				GEngine->AddOnScreenDebugMessage(101, 0.15f, FColor::Cyan, PromptText.ToString());
-			}
+			GEngine->AddOnScreenDebugMessage(101, 0.15f, FColor::Cyan, PromptText.ToString());
 		}
-		else if (!HoveredBlockedPrompt.IsEmpty())
+	}
+	else if (!HoveredBlockedPrompt.IsEmpty())
+	{
+		CachedHoveredPromptText = HoveredBlockedPrompt;
+		bCachedHoveredPromptBlocked = true;
+
+		if (GEngine)
 		{
 			GEngine->AddOnScreenDebugMessage(101, 0.15f, FColor::Orange, HoveredBlockedPrompt.ToString());
 		}
+	}
+	else
+	{
+		CachedHoveredPromptText = FText::GetEmpty();
+		bCachedHoveredPromptBlocked = false;
 	}
 }
 

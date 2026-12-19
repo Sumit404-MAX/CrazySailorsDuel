@@ -7,6 +7,8 @@
 #include "CrazySailorsDuel.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/EngineTypes.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Ship/ShipActor.h"
 #include "Ship/ShipPlank.h"
@@ -94,8 +96,50 @@ void ACannonballProjectile::OnProjectileHit(UPrimitiveComponent* HitComp, AActor
 	
 	else if (AShipActor* HitShip = Cast<AShipActor>(OtherActor))
 	{
-		if (HitShip->GetShipTeam() == OwningTeam) return;
-		else HitShip->ApplyShipHit(DamageAmount);
+		if (HitShip->GetShipTeam() == OwningTeam)
+		{
+			return;
+		}
+
+		AShipPlank* ActiveRepairPlank = nullptr;
+		AShipPlank* NearestPlank = nullptr;
+		float BestActiveRepairDistSq = FMath::Square(450.f);
+		float NearestDistSq = 0.f;
+		const FVector ImpactPoint = Hit.ImpactPoint;
+
+		if (UWorld* World = GetWorld())
+		{
+			for (TActorIterator<AShipPlank> It(World); It; ++It)
+			{
+				AShipPlank* CandidatePlank = *It;
+				if (!IsValid(CandidatePlank) || CandidatePlank->GetOwningShip() != HitShip)
+				{
+					continue;
+				}
+
+				const float DistSq = FVector::DistSquared(CandidatePlank->GetActorLocation(), ImpactPoint);
+				if (CandidatePlank->GetActiveRepairer() != nullptr && DistSq <= BestActiveRepairDistSq)
+				{
+					BestActiveRepairDistSq = DistSq;
+					ActiveRepairPlank = CandidatePlank;
+				}
+
+				if (!NearestPlank || DistSq < NearestDistSq)
+				{
+					NearestDistSq = DistSq;
+					NearestPlank = CandidatePlank;
+				}
+			}
+		}
+
+		if (AShipPlank* TargetPlank = ActiveRepairPlank ? ActiveRepairPlank : NearestPlank)
+		{
+			TargetPlank->DamagePlank(DamageAmount);
+		}
+		else
+		{
+			HitShip->ApplyShipHit(DamageAmount);
+		}
 	}
 	// (d) Call Destroy(); on any valid non-friendly hit (skip destroying on friendly plank/ship).
 	Destroy();

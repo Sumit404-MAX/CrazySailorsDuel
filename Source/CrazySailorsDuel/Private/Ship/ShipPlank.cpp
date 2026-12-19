@@ -248,12 +248,21 @@ FText AShipPlank::GetInteractPrompt_Implementation(ACharacter* Interactor) const
 		return FText::GetEmpty();
 	}
 
+	const float RoundedPlankHP = FMath::Max(0.f, FMath::RoundToFloat(PlankHP));
+	const float RoundedMaxPlankHP = FMath::Max(1.f, FMath::RoundToFloat(MaxPlankHP));
+
 	if (Sailor->IsRepairing())
 	{
-		return NSLOCTEXT("ShipPlank", "CancelRepairPrompt", "Repairing... Press [E] to Cancel");
+		return FText::FromString(FString::Printf(
+			TEXT("Repairing... (%.0f/%.0f HP) [E] Cancel"),
+			RoundedPlankHP,
+			RoundedMaxPlankHP));
 	}
 
-	return NSLOCTEXT("ShipPlank", "HammerRepairPrompt", "Press [E] to Hammer Repair");
+	return FText::FromString(FString::Printf(
+		TEXT("Press [E] to Hammer Repair (%.0f/%.0f HP)"),
+		RoundedPlankHP,
+		RoundedMaxPlankHP));
 }
 
 bool AShipPlank::CanInteract_Implementation(ACharacter* Interactor) const

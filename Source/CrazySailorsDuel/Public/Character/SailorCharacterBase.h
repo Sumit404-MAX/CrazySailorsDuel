@@ -57,6 +57,21 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Repair")
 	AShipPlank* GetActiveRepairPlank() const;
 
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetHoveredInteractPromptText() const { return CachedHoveredPromptText; }
+
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	bool IsHoveredInteractPromptBlocked() const { return bCachedHoveredPromptBlocked; }
+
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	float GetRepairProgressNormalized() const;
+
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetSailorTeamDisplayText() const;
+
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetSailorRoleDisplayText() const;
+
 	UFUNCTION(BlueprintCallable, Category = "Repair")
 	void StartHammerRepair(AShipPlank* TargetPlank);
 
@@ -138,4 +153,7 @@ private:
 	TWeakObjectPtr<AActor> CurrentHoveredInteractable;
 	TWeakObjectPtr<ACrazySailorsPlayerState> BoundPlayerState;
 	bool bStunMoveInputIgnored = false;
+	FText CachedHoveredPromptText;
+	bool bCachedHoveredPromptBlocked = false;
+	float LocalRepairStartTime = -1.f;
 };
