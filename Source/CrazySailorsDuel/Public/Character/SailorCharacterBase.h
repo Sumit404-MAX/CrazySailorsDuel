@@ -11,6 +11,7 @@
 class AActor;
 class ACrazySailorsPlayerState;
 class AShipPlank;
+class UCaptainReflectComponent;
 class UCrazySailorsTuningDataAsset;
 class UInputAction;
 class UInputComponent;
@@ -26,6 +27,9 @@ class CRAZYSAILORSDUEL_API ASailorCharacterBase : public ACrazySailorsDuelCharac
 
 public:
 	ASailorCharacterBase();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	TObjectPtr<UCaptainReflectComponent> CaptainReflectComponent;
 
 	UPROPERTY(ReplicatedUsing = OnRep_IsRepairing, BlueprintReadOnly, Category = "Repair")
 	bool bIsRepairing = false;
@@ -53,6 +57,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	bool IsStunned() const { return bIsStunned; }
+
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	UCaptainReflectComponent* GetCaptainReflectComponent() const { return CaptainReflectComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Repair")
 	AShipPlank* GetActiveRepairPlank() const;
@@ -90,6 +97,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> InteractAction = nullptr;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> ReflectAction = nullptr;
+
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -112,6 +122,8 @@ protected:
 
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	void TryInteract();
+
+	void HandleReflectInput();
 
 	UFUNCTION(Server, Reliable)
 	void Server_Interact(AActor* TargetActor);

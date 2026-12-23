@@ -2,6 +2,7 @@
 
 #include "Character/SailorCharacterBase.h"
 #include "Camera/CameraComponent.h"
+#include "Combat/CaptainReflectComponent.h"
 #include "Components/InputComponent.h"
 #include "Core/CrazySailorsGameState.h"
 #include "Core/CrazySailorsPlayerState.h"
@@ -31,6 +32,8 @@ ASailorCharacterBase::ASailorCharacterBase()
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
 	SetReplicateMovement(true);
+
+	CaptainReflectComponent = CreateDefaultSubobject<UCaptainReflectComponent>(TEXT("CaptainReflectComponent"));
 }
 
 void ASailorCharacterBase::BeginPlay()
@@ -77,9 +80,11 @@ void ASailorCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 		return;
 	}
 
+	UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+
 	if (InteractAction)
 	{
-		if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
+		if (EnhancedInputComponent)
 		{
 			EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &ASailorCharacterBase::TryInteract);
 		}
@@ -87,6 +92,11 @@ void ASailorCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	else
 	{
 		PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &ASailorCharacterBase::TryInteract);
+	}
+
+	if (ReflectAction && EnhancedInputComponent)
+	{
+		EnhancedInputComponent->BindAction(ReflectAction, ETriggerEvent::Started, this, &ASailorCharacterBase::HandleReflectInput);
 	}
 
 #if !UE_BUILD_SHIPPING
@@ -680,6 +690,14 @@ void ASailorCharacterBase::TryInteract()
 	if (TargetActor && TargetActor->Implements<UShipInteractable>() && IShipInteractable::Execute_CanInteract(TargetActor, this))
 	{
 		Server_Interact(TargetActor);
+	}
+}
+
+void ASailorCharacterBase::HandleReflectInput()
+{
+	if (CaptainReflectComponent)
+	{
+		CaptainReflectComponent->TryReflect();
 	}
 }
 

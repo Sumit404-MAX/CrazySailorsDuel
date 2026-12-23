@@ -10,8 +10,11 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/ProjectileMovementComponent.h"
+#include "Net/UnrealNetwork.h"
 #include "Ship/ShipActor.h"
 #include "Ship/ShipPlank.h"
+#include "Character/SailorCharacterBase.h"
+#include "Combat/BroadsideCannon.h"
 
 ACannonballProjectile::ACannonballProjectile()
 {
@@ -82,7 +85,12 @@ void ACannonballProjectile::OnProjectileHit(UPrimitiveComponent* HitComp, AActor
 	// TODO(SUMIT-PILOT-GATE-2): Implement server-authoritative cannonball impact + friendly-fire guard:
 	// (a) Server guard: 
 	if (!HasAuthority()) return;
-	if (!OtherActor || OtherActor == this || OtherActor == GetOwner()) { return; }
+	if (!OtherActor || OtherActor == this || OtherActor == GetOwner())
+		return;
+	if (const ASailorCharacterBase* HitSailor = Cast<ASailorCharacterBase>(OtherActor))
+		if (HitSailor->GetSailorTeam() == OwningTeam)
+			return;
+	
 	// (b) Cast OtherActor to AShipPlank; check valid Plank, Plank->GetOwningShip(), and enemy team (PlankTeam != OwningTeam).
 	if (AShipPlank* HitPlank = Cast<AShipPlank>(OtherActor)) 
 	{
@@ -94,53 +102,135 @@ void ACannonballProjectile::OnProjectileHit(UPrimitiveComponent* HitComp, AActor
 	}
 	// (c) On enemy plank hit, call Plank->DamagePlank(DamageAmount).
 	
-	else if (AShipActor* HitShip = Cast<AShipActor>(OtherActor))
+	else
 	{
-		if (HitShip->GetShipTeam() == OwningTeam)
+		AShipActor* HitShip = Cast<AShipActor>(OtherActor);
+		if (!HitShip) 
 		{
-			return;
-		}
-
-		AShipPlank* ActiveRepairPlank = nullptr;
-		AShipPlank* NearestPlank = nullptr;
-		float BestActiveRepairDistSq = FMath::Square(450.f);
-		float NearestDistSq = 0.f;
-		const FVector ImpactPoint = Hit.ImpactPoint;
-
-		if (UWorld* World = GetWorld())
-		{
-			for (TActorIterator<AShipPlank> It(World); It; ++It)
+			if (const ABroadsideCannon* HitCannon = Cast<ABroadsideCannon>(OtherActor))
 			{
-				AShipPlank* CandidatePlank = *It;
-				if (!IsValid(CandidatePlank) || CandidatePlank->GetOwningShip() != HitShip)
-				{
-					continue;
-				}
-
-				const float DistSq = FVector::DistSquared(CandidatePlank->GetActorLocation(), ImpactPoint);
-				if (CandidatePlank->GetActiveRepairer() != nullptr && DistSq <= BestActiveRepairDistSq)
-				{
-					BestActiveRepairDistSq = DistSq;
-					ActiveRepairPlank = CandidatePlank;
-				}
-
-				if (!NearestPlank || DistSq < NearestDistSq)
-				{
-					NearestDistSq = DistSq;
-					NearestPlank = CandidatePlank;
-				}
+				HitShip = HitCannon->OwnerShip.Get();
+			}
+			else
+			{
+				HitShip = Cast<AShipActor>(OtherActor->GetAttachParentActor());
 			}
 		}
+		if(HitShip)
+		{
+			if (HitShip->GetShipTeam() == OwningTeam)
+			{
+				return;
+			}
 
-		if (AShipPlank* TargetPlank = ActiveRepairPlank ? ActiveRepairPlank : NearestPlank)
-		{
-			TargetPlank->DamagePlank(DamageAmount);
-		}
-		else
-		{
-			HitShip->ApplyShipHit(DamageAmount);
+			AShipPlank* ActiveRepairPlank = nullptr;
+			AShipPlank* NearestPlank = nullptr;
+			float BestActiveRepairDistSq = FMath::Square(450.f);
+			float NearestDistSq = 0.f;
+			const FVector ImpactPoint = Hit.ImpactPoint;
+
+			if (UWorld* World = GetWorld())
+			{
+				for (TActorIterator<AShipPlank> It(World); It; ++It)
+				{
+					AShipPlank* CandidatePlank = *It;
+					if (!IsValid(CandidatePlank) || CandidatePlank->GetOwningShip() != HitShip)
+					{
+						continue;
+					}
+
+					const float DistSq = FVector::DistSquared(CandidatePlank->GetActorLocation(), ImpactPoint);
+					if (CandidatePlank->GetActiveRepairer() != nullptr && DistSq <= BestActiveRepairDistSq)
+					{
+						BestActiveRepairDistSq = DistSq;
+						ActiveRepairPlank = CandidatePlank;
+					}
+
+					if (!NearestPlank || DistSq < NearestDistSq)
+					{
+						NearestDistSq = DistSq;
+						NearestPlank = CandidatePlank;
+					}
+				}
+			}
+
+			if (AShipPlank* TargetPlank = ActiveRepairPlank ? ActiveRepairPlank : NearestPlank)
+			{
+				TargetPlank->DamagePlank(DamageAmount);
+			}
+			else
+			{
+				HitShip->ApplyShipHit(DamageAmount);
+			}
 		}
 	}
 	// (d) Call Destroy(); on any valid non-friendly hit (skip destroying on friendly plank/ship).
 	Destroy();
+}
+
+void ACannonballProjectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ACannonballProjectile, RallyCount);
+}
+
+bool ACannonballProjectile::ReflectProjectile(ESailorTeam NewTeam, const FVector& ReflectDirection, float RallyBonusFraction, int32 MaxRallyStacks)
+{
+	// TODO(Sumit): Gate 2 Core Logic
+	if (!HasAuthority() || !ProjectileMovement || NewTeam == ESailorTeam::None) 
+		return false;
+
+	float now = GetWorld()->GetTimeSeconds();
+	if (now - LastReflectServerTime < 0.12f) 
+		return false;
+
+	SetOwner(nullptr);
+	if(CollisionSphere)
+		CollisionSphere->ClearMoveIgnoreActors();
+	SetLifeSpan(6.0f);
+	OwningTeam = NewTeam;
+	LastReflectServerTime = now;
+
+	const bool bCanStack = RallyCount < MaxRallyStacks;
+	auto NewSpeed = ProjectileMovement->Velocity.Size();
+	if (NewSpeed < 1.f) { NewSpeed = 2600.f; }
+	if (bCanStack)
+	{
+		RallyCount++;
+		const float Mult = 1.f + FMath::Max(0.f, RallyBonusFraction);
+		DamageAmount *= Mult;
+		NewSpeed *= Mult;
+	}
+	auto SafeDir = ReflectDirection.GetSafeNormal();
+	if (SafeDir.IsNearlyZero())
+		SafeDir = -ProjectileMovement->Velocity.GetSafeNormal();
+	FRotator ReflectRot = SafeDir.Rotation();
+	ReflectRot.Pitch = FMath::Clamp(ReflectRot.Pitch, -5.f, 10.f); 
+	SafeDir = ReflectRot.Vector();
+
+	if (ProjectileMovement->MaxSpeed > 0.f && NewSpeed > ProjectileMovement->MaxSpeed)
+		ProjectileMovement->MaxSpeed = NewSpeed;
+
+	ProjectileMovement->Velocity = SafeDir * NewSpeed;
+	SetActorRotation(SafeDir.Rotation());
+	ForceNetUpdate();
+	NetMulticast_PlayReflectFX(RallyCount);
+
+	return true;
+}
+
+void ACannonballProjectile::NetMulticast_PlayReflectFX_Implementation(int32 NewRallyCount)
+{
+	UE_LOG(LogCrazySailorsDuel, Log, TEXT("[%s][CannonballProjectile] %s reflected! RallyCount=%d"),
+		HasAuthority() ? TEXT("Server") : TEXT("Client"),
+		*GetName(),
+		NewRallyCount);
+
+	if (BallMesh) 
+	{ 
+		BallMesh->SetRelativeScale3D(FVector(1.f + 0.15f * NewRallyCount)); 
+	}
+
+	BP_OnProjectileReflected(NewRallyCount);
 }
