@@ -46,6 +46,18 @@ public:
 	float ReflectRallyBonus = 0.20f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	float ReflectWindowDuration = 0.35f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	float ReflectCooldownDuration = 1.8f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	float ReflectRange = 320.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	int32 ReflectMaxRallyStacks = 5;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
 	int32 MaxKegsPerTeam = 3;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
