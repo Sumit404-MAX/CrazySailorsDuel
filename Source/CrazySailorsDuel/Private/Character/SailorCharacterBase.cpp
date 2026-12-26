@@ -3,6 +3,7 @@
 #include "Character/SailorCharacterBase.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/CaptainReflectComponent.h"
+#include "Combat/ShipwrightKegComponent.h"
 #include "Components/InputComponent.h"
 #include "Core/CrazySailorsGameState.h"
 #include "Core/CrazySailorsPlayerState.h"
@@ -34,6 +35,7 @@ ASailorCharacterBase::ASailorCharacterBase()
 	SetReplicateMovement(true);
 
 	CaptainReflectComponent = CreateDefaultSubobject<UCaptainReflectComponent>(TEXT("CaptainReflectComponent"));
+	ShipwrightKegComponent = CreateDefaultSubobject<UShipwrightKegComponent>(TEXT("ShipwrightKegComponent"));
 }
 
 void ASailorCharacterBase::BeginPlay()
@@ -695,6 +697,15 @@ void ASailorCharacterBase::TryInteract()
 
 void ASailorCharacterBase::HandleReflectInput()
 {
+	if (GetSailorRole() == ESailorRole::Shipwright)
+	{
+		if (ShipwrightKegComponent)
+		{
+			ShipwrightKegComponent->TryDeployKeg();
+		}
+		return;
+	}
+
 	if (CaptainReflectComponent)
 	{
 		CaptainReflectComponent->TryReflect();

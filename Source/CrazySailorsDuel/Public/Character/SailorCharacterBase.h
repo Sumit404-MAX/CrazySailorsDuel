@@ -16,6 +16,7 @@ class UCrazySailorsTuningDataAsset;
 class UInputAction;
 class UInputComponent;
 class UInputMappingContext;
+class UShipwrightKegComponent;
 
 /**
  * Multiplayer sailor character base handling local Enhanced Input setup and PlayerState identity binding.
@@ -30,6 +31,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UCaptainReflectComponent> CaptainReflectComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	TObjectPtr<UShipwrightKegComponent> ShipwrightKegComponent;
 
 	UPROPERTY(ReplicatedUsing = OnRep_IsRepairing, BlueprintReadOnly, Category = "Repair")
 	bool bIsRepairing = false;
@@ -60,6 +64,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	UCaptainReflectComponent* GetCaptainReflectComponent() const { return CaptainReflectComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	UShipwrightKegComponent* GetShipwrightKegComponent() const { return ShipwrightKegComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Repair")
 	AShipPlank* GetActiveRepairPlank() const;

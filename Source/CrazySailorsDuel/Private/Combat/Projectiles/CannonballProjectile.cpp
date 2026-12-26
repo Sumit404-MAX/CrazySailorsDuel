@@ -15,6 +15,7 @@
 #include "Ship/ShipPlank.h"
 #include "Character/SailorCharacterBase.h"
 #include "Combat/BroadsideCannon.h"
+#include "Combat/PowderKeg.h"
 
 ACannonballProjectile::ACannonballProjectile()
 {
@@ -87,6 +88,12 @@ void ACannonballProjectile::OnProjectileHit(UPrimitiveComponent* HitComp, AActor
 	if (!HasAuthority()) return;
 	if (!OtherActor || OtherActor == this || OtherActor == GetOwner())
 		return;
+	if (APowderKeg* HitKeg = Cast<APowderKeg>(OtherActor))
+	{
+		HitKeg->Detonate();
+		Destroy();
+		return;
+	}
 	if (const ASailorCharacterBase* HitSailor = Cast<ASailorCharacterBase>(OtherActor))
 		if (HitSailor->GetSailorTeam() == OwningTeam)
 			return;

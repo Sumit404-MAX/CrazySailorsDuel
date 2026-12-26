@@ -28,13 +28,43 @@ void AShipActor::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (HasAuthority() && HullComponent)
+	if (HasAuthority())
 	{
 		const UWorld* World = GetWorld();
 		const ACrazySailorsGameState* CSGameState = World ? World->GetGameState<ACrazySailorsGameState>() : nullptr;
 		const UCrazySailorsTuningDataAsset* Tuning = CSGameState ? CSGameState->DuelTuning.Get() : nullptr;
-		HullComponent->InitializeHull(Tuning);
+
+		RemainingKegs = Tuning ? FMath::Max(0, Tuning->MaxKegsPerTeam) : 3;
+
+		if (HullComponent)
+		{
+			HullComponent->InitializeHull(Tuning);
+		}
 	}
+}
+
+void AShipActor::OnRep_RemainingKegs()
+{
+}
+
+int32 AShipActor::GetMaxKegs() const
+{
+	const UWorld* World = GetWorld();
+	const ACrazySailorsGameState* CSGameState = World ? World->GetGameState<ACrazySailorsGameState>() : nullptr;
+	const UCrazySailorsTuningDataAsset* Tuning = CSGameState ? CSGameState->DuelTuning.Get() : nullptr;
+	return Tuning ? FMath::Max(0, Tuning->MaxKegsPerTeam) : 3;
+}
+
+bool AShipActor::TryConsumeKeg()
+{
+	if (!HasAuthority() || RemainingKegs <= 0)
+	{
+		return false;
+	}
+
+	--RemainingKegs;
+	OnRep_RemainingKegs();
+	return true;
 }
 
 void AShipActor::ApplyShipHit(float Damage)
@@ -52,4 +82,5 @@ void AShipActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(AShipActor, ShipTeam);
+	DOREPLIFETIME(AShipActor, RemainingKegs);
 }
