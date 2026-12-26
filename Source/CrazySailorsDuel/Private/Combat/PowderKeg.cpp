@@ -3,6 +3,7 @@
 #include "Combat/PowderKeg.h"
 #include "Character/SailorCharacterBase.h"
 #include "Combat/BroadsideCannon.h"
+#include "Combat/SailorHazardComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -120,6 +121,7 @@ void APowderKeg::Detonate()
 	const float BlastRadius = Tuning ? FMath::Max(50.f, Tuning->KegBlastRadius) : 500.f;
 	const float ShipDamage = Tuning ? FMath::Max(0.f, Tuning->KegShipDamage) : 65.f;
 	const float KnockbackImpulse = Tuning ? FMath::Max(0.f, Tuning->KegKnockbackImpulse) : 1100.f;
+	const float BlastStunDuration = Tuning ? FMath::Max(0.f, Tuning->BlastStunDuration) : 1.25f;
 
 	if (World)
 	{
@@ -160,7 +162,10 @@ void APowderKeg::Detonate()
 						Dir = FVector::UpVector;
 					}
 					const FVector LaunchVelocity = (Dir * KnockbackImpulse) + FVector(0.f, 0.f, 450.f);
-					HitSailor->LaunchCharacter(LaunchVelocity, true, true);
+					if (USailorHazardComponent* HazardComp = HitSailor->GetSailorHazardComponent())
+					{
+						HazardComp->ApplyBlastStun(LaunchVelocity, BlastStunDuration);
+					}
 				}
 				continue;
 			}

@@ -16,6 +16,9 @@
 #include "Character/SailorCharacterBase.h"
 #include "Combat/BroadsideCannon.h"
 #include "Combat/PowderKeg.h"
+#include "Combat/SailorHazardComponent.h"
+#include "Core/CrazySailorsGameState.h"
+#include "Core/CrazySailorsTuningDataAsset.h"
 
 ACannonballProjectile::ACannonballProjectile()
 {
@@ -94,9 +97,36 @@ void ACannonballProjectile::OnProjectileHit(UPrimitiveComponent* HitComp, AActor
 		Destroy();
 		return;
 	}
-	if (const ASailorCharacterBase* HitSailor = Cast<ASailorCharacterBase>(OtherActor))
+	if (ASailorCharacterBase* HitSailor = Cast<ASailorCharacterBase>(OtherActor))
+	{
 		if (HitSailor->GetSailorTeam() == OwningTeam)
+		{
 			return;
+		}
+
+		const UWorld* World = GetWorld();
+		const ACrazySailorsGameState* CSGameState = World ? World->GetGameState<ACrazySailorsGameState>() : nullptr;
+		const UCrazySailorsTuningDataAsset* Tuning = CSGameState ? CSGameState->DuelTuning.Get() : nullptr;
+
+		const float KnockbackImpulse = Tuning ? FMath::Max(0.f, Tuning->CannonKnockbackImpulse) : 900.f;
+		const float UpwardBoost = Tuning ? Tuning->BlastLaunchUpwardBoost : 420.f;
+		const float BlastStunDuration = Tuning ? FMath::Max(0.f, Tuning->BlastStunDuration) : 1.25f;
+
+		FVector ProjectileDir = ProjectileMovement ? ProjectileMovement->Velocity.GetSafeNormal() : GetActorForwardVector().GetSafeNormal();
+		if (ProjectileDir.IsNearlyZero())
+		{
+			ProjectileDir = GetActorForwardVector().GetSafeNormal();
+		}
+
+		const FVector LaunchVelocity = (ProjectileDir * KnockbackImpulse) + FVector(0.f, 0.f, UpwardBoost);
+		if (USailorHazardComponent* HazardComp = HitSailor->GetSailorHazardComponent())
+		{
+			HazardComp->ApplyBlastStun(LaunchVelocity, BlastStunDuration);
+		}
+
+		Destroy();
+		return;
+	}
 	
 	// (b) Cast OtherActor to AShipPlank; check valid Plank, Plank->GetOwningShip(), and enemy team (PlankTeam != OwningTeam).
 	if (AShipPlank* HitPlank = Cast<AShipPlank>(OtherActor)) 

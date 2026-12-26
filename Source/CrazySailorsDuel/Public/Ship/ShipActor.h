@@ -29,6 +29,9 @@ public:
 	TObjectPtr<UStaticMeshComponent> HullMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USceneComponent> LadderReturnPoint;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<UShipHullComponent> HullComponent;
 
 	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Ship")
@@ -42,6 +45,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	ESailorTeam GetShipTeam() const { return ShipTeam; }
+
+	UFUNCTION(BlueprintPure, Category = "Ship")
+	FTransform GetLadderReturnTransform() const;
 
 	UFUNCTION(BlueprintPure, Category = "Ship|Kegs")
 	int32 GetRemainingKegs() const { return RemainingKegs; }
