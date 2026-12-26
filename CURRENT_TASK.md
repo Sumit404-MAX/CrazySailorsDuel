@@ -1,12 +1,13 @@
 # CrazySailorsDuel — Active Sprint & Cycle State
 - **Active Sprint:** Sprint 2 / Pillar 2 — Captain Timed Reflect, Fixed Kegs & Overboard Loop
-- **Active Task:** Sub-Pillar 2.1 (Captain Timed Reflect +20% Rally) — **100% PIE VERIFIED (4/4 Green on 2-Client Listen Server) & Gate 3 Complete** -> Ready to commit & merge `feat/sp2.1-captain-reflect` into `main`, then launch **Sub-Pillar 2.2 (Shipwright 3 Fixed Kegs/Team)**.
+- **Active Task:** Sub-Pillar 2.3 (Overboard / BlastStun + 7s AutoLadderReturn — `feat/sp2.3-overboard-stun`) — **Gate 1 Locked (Option A: `USailorHazardComponent`)** -> **In Progress: Gate 2 (Scaffold `.h` + Sumit writes core `.cpp` logic in VS 2026)**.
 - **Engine:** Unreal Engine 5.9.0 (FPP C++ Smart Hybrid + Server-Authoritative Multiplayer)
 - **Last Completed:**
   - Sprint 0 & Sprint 1 100% CLOSED, Merged to `main` (`8ce4bab`), & 12-File C++ Walkthrough 4/4 Completed (Dec 22, 2026).
-  - **Sub-Pillar 2.1 (Captain Timed Reflect +20% Rally — Dec 22–23, 2026):** `UCaptainReflectComponent` + `ACannonballProjectile::ReflectProjectile` (+20% speed/damage up to 5 stacks, `SetOwner(nullptr)`, `ClearMoveIgnoreActors()`, `[-5, 10]` pitch clamp, `ABroadsideCannon::OwnerShip` hit routing, friendly sailor guard, `1.15x` rally scale) + `WBP_PlaytestHUD` Captain-only Reflect Pill -> **4/4 2-Client Listen Server PIE Verified** (`Outer: 100 -> 58 -> 16 -> 0` exact `42` damage = `35 * 1.20`, Core leak, synced on Server + Client).
+  - **Sub-Pillar 2.1 (Captain Timed Reflect +20% Rally — Dec 22–24, 2026):** 4/4 2-Client Listen Server PIE Verified, Gate 3 Complete, & **Merged to `main`** (`7c100c5`).
+  - **Sub-Pillar 2.2 (Shipwright 3 Fixed Kegs / Team — Dec 24–26, 2026):** 4/4 2-Client Listen Server PIE Verified, Gate 3 Teach-Back & `ARCHITECTURE_MAP.md` Stamp Complete, & **Merged to `main`**.
 - **Next Up:**
-  1. Commit & merge `feat/sp2.1-captain-reflect` -> `main`.
-  2. Launch **Sub-Pillar 2.2 (Shipwright 3 Fixed Kegs/Team)** under Workflow v2.1 (Step 0 Cold Start -> Gate 1 Architecture Lock -> Gate 2 Core C++ -> Step 3 HUD Hook -> Step 4 PIE -> Gate 3 Merge).
-  3. **Sub-Pillar 2.3 (Overboard / BlastStun + 7s AutoLadderReturn)**.
-- **Current Blockers:** None (Sprint 4 will wire `Server_RequestSwapTeam`/`Role` to a Valorant-style Pre-Match UI Lobby; optional 3D incoming cannonball trajectory telegraph parked for polish).
+  1. **Gate 2 (SP 2.3):** Scaffold `USailorHazardComponent`, `AShipActor::LadderReturnPoint`, `DA_DuelTuning` dials, & `ASailorCharacterBase` hooks; Sumit writes core `.cpp` logic in VS 2026.
+  2. **Step 3:** Close UE 5.9 -> VS 2026 incremental `Build` (`Ctrl+B`) -> Reopen UE 5.9 -> Wire `LadderReturnPoint` & `WBP_PlaytestHUD` Overboard Return Banner via Unreal Assistant.
+  3. **Step 4 & Gate 3:** 2-Client Listen Server PIE verify -> 3-Line Teach-Back -> `ARCHITECTURE_MAP.md` Stamp -> Commit & Merge `feat/sp2.3-overboard-stun` -> `main` (hard commit 10:45 PM) + Combined SP 2.2 + SP 2.3 Hinglish NotebookLM sync.
+- **Current Blockers:** None.

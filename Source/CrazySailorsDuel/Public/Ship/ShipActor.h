@@ -34,11 +34,23 @@ public:
 	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Ship")
 	ESailorTeam ShipTeam = ESailorTeam::None;
 
+	UPROPERTY(ReplicatedUsing = OnRep_RemainingKegs, BlueprintReadOnly, Category = "Ship|Kegs")
+	int32 RemainingKegs = 3;
+
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	UShipHullComponent* GetHullComponent() const { return HullComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	ESailorTeam GetShipTeam() const { return ShipTeam; }
+
+	UFUNCTION(BlueprintPure, Category = "Ship|Kegs")
+	int32 GetRemainingKegs() const { return RemainingKegs; }
+
+	UFUNCTION(BlueprintPure, Category = "Ship|Kegs")
+	int32 GetMaxKegs() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Ship|Kegs")
+	bool TryConsumeKeg();
 
 	UFUNCTION(BlueprintCallable, Category = "Ship")
 	void ApplyShipHit(float Damage);
@@ -47,4 +59,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+
+	UFUNCTION()
+	void OnRep_RemainingKegs();
 };

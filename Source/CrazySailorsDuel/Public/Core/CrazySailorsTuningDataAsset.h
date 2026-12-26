@@ -66,6 +66,24 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
 	float AutoLadderReturnSeconds = 7.f;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Keg")
+	float KegFuseDuration = 3.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Keg")
+	float KegBlastRadius = 500.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Keg")
+	float KegShipDamage = 65.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Keg")
+	float KegKnockbackImpulse = 1100.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Keg")
+	float KegThrowSpeed = 1600.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Keg")
+	float KegThrowUpwardBoost = 450.f;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cannon")
 	float CannonProjectileSpeed = 2600.f;
 
