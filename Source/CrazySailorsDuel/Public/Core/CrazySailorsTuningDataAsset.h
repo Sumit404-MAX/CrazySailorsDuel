@@ -66,6 +66,18 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
 	float AutoLadderReturnSeconds = 7.f;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	float WaterOverboardZ = -130.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	float BlastStunDuration = 1.25f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	float CannonKnockbackImpulse = 900.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Combat")
+	float BlastLaunchUpwardBoost = 420.f;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Keg")
 	float KegFuseDuration = 3.0f;
 

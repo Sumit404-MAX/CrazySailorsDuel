@@ -21,6 +21,10 @@ AShipActor::AShipActor()
 	HullMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HullMesh"));
 	HullMesh->SetupAttachment(ShipRoot);
 
+	LadderReturnPoint = CreateDefaultSubobject<USceneComponent>(TEXT("LadderReturnPoint"));
+	LadderReturnPoint->SetupAttachment(ShipRoot);
+	LadderReturnPoint->SetRelativeLocation(FVector(0.f, 0.f, 220.f));
+
 	HullComponent = CreateDefaultSubobject<UShipHullComponent>(TEXT("HullComponent"));
 }
 
@@ -45,6 +49,16 @@ void AShipActor::BeginPlay()
 
 void AShipActor::OnRep_RemainingKegs()
 {
+}
+
+FTransform AShipActor::GetLadderReturnTransform() const
+{
+	if (LadderReturnPoint)
+	{
+		return LadderReturnPoint->GetComponentTransform();
+	}
+
+	return FTransform(GetActorRotation(), GetActorLocation() + FVector(0.f, 0.f, 220.f));
 }
 
 int32 AShipActor::GetMaxKegs() const

@@ -16,6 +16,7 @@ class UCrazySailorsTuningDataAsset;
 class UInputAction;
 class UInputComponent;
 class UInputMappingContext;
+class USailorHazardComponent;
 class UShipwrightKegComponent;
 
 /**
@@ -34,6 +35,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UShipwrightKegComponent> ShipwrightKegComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	TObjectPtr<USailorHazardComponent> SailorHazardComponent;
 
 	UPROPERTY(ReplicatedUsing = OnRep_IsRepairing, BlueprintReadOnly, Category = "Repair")
 	bool bIsRepairing = false;
@@ -63,10 +67,16 @@ public:
 	bool IsStunned() const { return bIsStunned; }
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
+	bool IsOverboard() const;
+
+	UFUNCTION(BlueprintPure, Category = "Combat")
 	UCaptainReflectComponent* GetCaptainReflectComponent() const { return CaptainReflectComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	UShipwrightKegComponent* GetShipwrightKegComponent() const { return ShipwrightKegComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	USailorHazardComponent* GetSailorHazardComponent() const { return SailorHazardComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Repair")
 	AShipPlank* GetActiveRepairPlank() const;
@@ -94,6 +104,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	void InterruptRepair(float StunDuration);
+
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void ApplyStunForDuration(float StunDuration);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

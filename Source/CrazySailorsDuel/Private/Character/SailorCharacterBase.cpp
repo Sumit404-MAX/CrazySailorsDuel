@@ -3,6 +3,7 @@
 #include "Character/SailorCharacterBase.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/CaptainReflectComponent.h"
+#include "Combat/SailorHazardComponent.h"
 #include "Combat/ShipwrightKegComponent.h"
 #include "Components/InputComponent.h"
 #include "Core/CrazySailorsGameState.h"
@@ -36,6 +37,7 @@ ASailorCharacterBase::ASailorCharacterBase()
 
 	CaptainReflectComponent = CreateDefaultSubobject<UCaptainReflectComponent>(TEXT("CaptainReflectComponent"));
 	ShipwrightKegComponent = CreateDefaultSubobject<UShipwrightKegComponent>(TEXT("ShipwrightKegComponent"));
+	SailorHazardComponent = CreateDefaultSubobject<USailorHazardComponent>(TEXT("SailorHazardComponent"));
 }
 
 void ASailorCharacterBase::BeginPlay()
@@ -182,7 +184,7 @@ void ASailorCharacterBase::HandleSailorIdentityChanged(ESailorTeam NewTeam, ESai
 
 void ASailorCharacterBase::DoMove(float Right, float Forward)
 {
-	if (bIsStunned)
+	if (bIsStunned || IsOverboard())
 	{
 		return;
 	}
@@ -192,12 +194,17 @@ void ASailorCharacterBase::DoMove(float Right, float Forward)
 
 void ASailorCharacterBase::DoJumpStart()
 {
-	if (bIsStunned)
+	if (bIsStunned || IsOverboard())
 	{
 		return;
 	}
 
 	Super::DoJumpStart();
+}
+
+bool ASailorCharacterBase::IsOverboard() const
+{
+	return SailorHazardComponent && SailorHazardComponent->IsOverboard();
 }
 
 AShipPlank* ASailorCharacterBase::GetActiveRepairPlank() const
@@ -341,6 +348,33 @@ void ASailorCharacterBase::InterruptRepair(float StunDuration)
 				StunDuration,
 				false);
 		}
+	}
+}
+
+void ASailorCharacterBase::ApplyStunForDuration(float StunDuration)
+{
+	if (!HasAuthority() || StunDuration <= 0.f)
+	{
+		return;
+	}
+
+	if (bIsRepairing)
+	{
+		CancelRepair();
+	}
+
+	bIsStunned = true;
+	ApplyStunInputState(true);
+	OnRep_IsStunned();
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(
+			StunTimerHandle,
+			this,
+			&ASailorCharacterBase::OnStunEnded,
+			StunDuration,
+			false);
 	}
 }
 
@@ -678,7 +712,7 @@ void ASailorCharacterBase::PerformFPPInteractTrace()
 
 void ASailorCharacterBase::TryInteract()
 {
-	if (!IsLocallyControlled() || bIsStunned)
+	if (!IsLocallyControlled() || bIsStunned || IsOverboard())
 	{
 		return;
 	}
@@ -697,6 +731,11 @@ void ASailorCharacterBase::TryInteract()
 
 void ASailorCharacterBase::HandleReflectInput()
 {
+	if (IsOverboard())
+	{
+		return;
+	}
+
 	if (GetSailorRole() == ESailorRole::Shipwright)
 	{
 		if (ShipwrightKegComponent)
