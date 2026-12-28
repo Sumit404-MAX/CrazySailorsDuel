@@ -2,6 +2,7 @@
 
 #include "Character/SailorCharacterBase.h"
 #include "Camera/CameraComponent.h"
+#include "Combat/CaptainGrappleComponent.h"
 #include "Combat/CaptainReflectComponent.h"
 #include "Combat/SailorHazardComponent.h"
 #include "Combat/ShipwrightKegComponent.h"
@@ -35,6 +36,7 @@ ASailorCharacterBase::ASailorCharacterBase()
 	bReplicates = true;
 	SetReplicateMovement(true);
 
+	CaptainGrappleComponent = CreateDefaultSubobject<UCaptainGrappleComponent>(TEXT("CaptainGrappleComponent"));
 	CaptainReflectComponent = CreateDefaultSubobject<UCaptainReflectComponent>(TEXT("CaptainReflectComponent"));
 	ShipwrightKegComponent = CreateDefaultSubobject<UShipwrightKegComponent>(TEXT("ShipwrightKegComponent"));
 	SailorHazardComponent = CreateDefaultSubobject<USailorHazardComponent>(TEXT("SailorHazardComponent"));
@@ -101,6 +103,18 @@ void ASailorCharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	if (ReflectAction && EnhancedInputComponent)
 	{
 		EnhancedInputComponent->BindAction(ReflectAction, ETriggerEvent::Started, this, &ASailorCharacterBase::HandleReflectInput);
+	}
+
+	if (GrappleAction)
+	{
+		if (EnhancedInputComponent)
+		{
+			EnhancedInputComponent->BindAction(GrappleAction, ETriggerEvent::Started, this, &ASailorCharacterBase::HandleGrappleInput);
+		}
+	}
+	else
+	{
+		PlayerInputComponent->BindKey(EKeys::Q, IE_Pressed, this, &ASailorCharacterBase::HandleGrappleInput);
 	}
 
 #if !UE_BUILD_SHIPPING
@@ -748,6 +762,14 @@ void ASailorCharacterBase::HandleReflectInput()
 	if (CaptainReflectComponent)
 	{
 		CaptainReflectComponent->TryReflect();
+	}
+}
+
+void ASailorCharacterBase::HandleGrappleInput()
+{
+	if (CaptainGrappleComponent)
+	{
+		CaptainGrappleComponent->TryGrapple();
 	}
 }
 

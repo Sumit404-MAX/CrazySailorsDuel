@@ -122,4 +122,31 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Repair")
 	float MaxRepairDistance = 350.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Grapple")
+	float GrappleRange = 2400.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Grapple")
+	float GrappleCooldownDuration = 4.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Grapple")
+	float GrappleSweepRadius = 60.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Grapple")
+	float GrappleDeckPullSpeed = 1400.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Grapple")
+	float GrappleRescuePullSpeed = 1350.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Grapple")
+	float GrappleEnemyPullSpeed = 1150.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Grapple")
+	float GrappleUpwardBoost = 480.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Grapple")
+	float GrappleEnemyStunDuration = 0.85f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tuning|Grapple")
+	float GrappleRopeVisualDuration = 0.40f;
 };
