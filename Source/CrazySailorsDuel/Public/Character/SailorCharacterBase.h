@@ -11,6 +11,7 @@
 class AActor;
 class ACrazySailorsPlayerState;
 class AShipPlank;
+class UCaptainGrappleComponent;
 class UCaptainReflectComponent;
 class UCrazySailorsTuningDataAsset;
 class UInputAction;
@@ -29,6 +30,9 @@ class CRAZYSAILORSDUEL_API ASailorCharacterBase : public ACrazySailorsDuelCharac
 
 public:
 	ASailorCharacterBase();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	TObjectPtr<UCaptainGrappleComponent> CaptainGrappleComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UCaptainReflectComponent> CaptainReflectComponent;
@@ -68,6 +72,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	bool IsOverboard() const;
+
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	UCaptainGrappleComponent* GetCaptainGrappleComponent() const { return CaptainGrappleComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	UCaptainReflectComponent* GetCaptainReflectComponent() const { return CaptainReflectComponent; }
@@ -120,6 +127,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> ReflectAction = nullptr;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> GrappleAction = nullptr;
+
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -144,6 +154,7 @@ protected:
 	void TryInteract();
 
 	void HandleReflectInput();
+	void HandleGrappleInput();
 
 	UFUNCTION(Server, Reliable)
 	void Server_Interact(AActor* TargetActor);

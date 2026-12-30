@@ -28,3 +28,12 @@ enum class EMatchPhase : uint8
 	InProgress UMETA(DisplayName = "In Progress"),
 	MatchEnded UMETA(DisplayName = "Match Ended")
 };
+
+UENUM(BlueprintType)
+enum class EGrappleTargetType : uint8
+{
+	None UMETA(DisplayName = "None"),
+	DeckAnchor UMETA(DisplayName = "Deck Anchor"),
+	TeammateRescue UMETA(DisplayName = "Teammate Rescue"),
+	EnemyPull UMETA(DisplayName = "Enemy Pull")
+};
